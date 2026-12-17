@@ -3,14 +3,52 @@ from typing import Literal, cast
 import chevron
 import lxml.html
 import json
-import prairielearn as pl  # type: ignore
-from circuit import parse_circuit, render_circuit, AnalogCircuit
-from circuit.formats import from_circuitikz
-
-
+import prairielearn as pl  
+import base64
+import subprocess
+from pathlib import Path
+from tempfile import TemporaryDirectory
 ANALOG_CIRCUIT_TEMPLATE_NAME = "pl-analog-circuit.mustache"
 
 
+
+def circuit_image(latex_string: str) -> str:
+    document = "\n".join([
+        r"\documentclass[dvisvgm]{article}",
+        r"\usepackage{circuitikz}",
+        r"\pagestyle{empty}",
+        r"\begin{document}",
+        latex_string,
+        r"\end{document}",
+    ])
+
+    with TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        (folder / "circuit.tex").write_text(document, encoding="utf-8")
+
+        result = subprocess.run(
+            ["latex", "-no-shell-escape", "-interaction=nonstopmode",
+            "-halt-on-error", "circuit.tex"],
+            cwd=folder,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            errors="replace",
+            timeout=30,
+        )
+        if result.returncode != 0:
+            raise RuntimeError(f"LaTeX compilation failed:\n{result.stdout}")
+        result2 =subprocess.run(
+            ["dvisvgm","--verbosity=3", "--no-fonts", "--bbox=2pt",
+             "--output=circuit.svg", "circuit.dvi"],
+            cwd=folder, check=True, timeout=30,
+        )
+        if result2.returncode != 0:
+            raise RuntimeError(f"LaTeX compilation failed:\n{result.stdout}")
+        svg = (folder / "circuit.svg").read_bytes()
+
+    encoded = base64.b64encode(svg).decode("ascii")
+    return f"data:image/svg+xml;base64,{encoded}"
 @dataclass
 class defaults:
     debug = False
@@ -55,23 +93,6 @@ def prepare(element_html: str, data: pl.QuestionData) -> None:
     params["height"] = height
     params["scale"] = scale
 
-    match format:
-        case "json":
-            raw_circuit = params.get("circuit")
-            if raw_circuit is None:
-                inline_json = element.text_content().strip()
-                if not inline_json:
-                    raise ValueError(
-                        f"missing 'circuit' in params for answer name '{name}'"
-                    )
-                raw_circuit = json.loads(inline_json)
-            params["circuit_parsed"] = parse_circuit(raw_circuit)
-        case "circuitikz":
-            raw_circuit = element.text_content()
-            params["circuit_parsed"] = from_circuitikz(raw_circuit)
-        case _:
-            raise ValueError(f"unknown format '{format}' for pl-analog-circuit")
-
 
 def render(element_html: str, data: pl.QuestionData) -> str:
     element = lxml.html.fragment_fromstring(element_html)
@@ -88,21 +109,14 @@ def render(element_html: str, data: pl.QuestionData) -> str:
     width = params.get("width", defaults.width)
     height = params.get("height", defaults.height)
     scale = params.get("scale", defaults.scale)
-
-    circuit = params.get("circuit_parsed")
-    if circuit is None:
-        raise ValueError("unable to find parsed circuit in params")
-    circuit = cast(AnalogCircuit, circuit)
-
-    rendered_circuit_url = render_circuit(circuit, scale=scale, debug=debug)
+    raw_circuit = element.text_content()
 
     html_params = {
         "question": True,
         "debug": debug,
         "width": width,
         "height": height,
-        "data": json.dumps(circuit, indent=2),
-        "img": rendered_circuit_url,
+        "img": circuit_image(raw_circuit)
     }
     return chevron.render(template, html_params)
 
