@@ -1,67 +1,125 @@
-<pl-question-panel>
-  <p>
-    This question demonstrates the <code>pl-analog-circuit</code> element with a
-    fixed circuit, a CircuitikZ/TikZ circuit, and a randomized circuit generated in
-    <code>server.py</code>.
-  </p>
-</pl-question-panel>
+
 
 <div class="card my-2">
-  <div class="card-header">Part 1: Fixed JSON circuit</div>
-  <div class="card-body">
-    <pl-question-panel>
-      <p>
-        This example matches the JSON circuit shown in the README.
-      </p>
-    </pl-question-panel>
-    <pl-question-panel>
-      <p>Use the circuit below to answer the following question.</p>
-    </pl-question-panel>
-    <pl-analog-circuit answers-name="circuit"></pl-analog-circuit>
-    <pl-number-input answers-name="voltage" label="$V_S =$" suffix="$V$"></pl-number-input>
-  </div>
+      <div class="card-header">Battery and resistor</div>
+      <pl-analog-circuit answers-name="random_circuit" format="circuitikz">
+        \begin{circuitikz}
+          \draw (0,0) to[battery1, l=$5\,\mathrm{V}$] (0,2)
+                      to[R, l=$1\,\mathrm{k}\Omega$] (3,2)
+                      -- (3,0) -- (0,0);
+        \end{circuitikz}
+      </pl-analog-circuit>
+
+
 </div>
 
 <div class="card my-2">
-  <div class="card-header">Part 2: CircuitikZ/TikZ circuit</div>
+  <div class="card-header">Voltage-driven series RLC circuit</div>
+  <pl-analog-circuit answers-name="series_rlc" format="circuitikz">
+    \begin{circuitikz}[american]
+      \draw (0,0) to[sV, l=$v_s(t)$] (0,3)
+                  to[R, l=$100\,\Omega$] (3,3)
+                  to[L, l=$10\,\mathrm{mH}$] (6,3)
+                  to[C, l=$1\,\mu\mathrm{F}$] (6,0)
+                  -- (0,0) node[ground] {};
+    \end{circuitikz}
+  </pl-analog-circuit>
+</div>
+
+<div class="card my-2">
+  <div class="card-header">Current source driving a parallel RC circuit</div>
+  <pl-analog-circuit answers-name="parallel_rc" format="circuitikz">
+    \begin{circuitikz}[american]
+      \draw (0,0) to[I, l=$2\,\mathrm{mA}$] (0,3)
+                  -- (3,3) -- (6,3)
+                  to[C, l=$10\,\mu\mathrm{F}$] (6,0)
+                  -- (3,0) -- (0,0);
+      \draw (3,3) to[R, l=$1\,\mathrm{k}\Omega$, *-*] (3,0) node[ground] {};
+    \end{circuitikz}
+  </pl-analog-circuit>
+</div>
+
+<div class="card my-2">
+  <div class="card-header">Inverting active low-pass filter</div>
+  <pl-analog-circuit answers-name="active_filter" format="circuitikz">
+    \begin{circuitikz}[american]
+      \node[op amp] (amp) at (4,0) {};
+      \draw (amp.-) -- ++(-1,0) coordinate (sum)
+                    to[R, l=$10\,\mathrm{k}\Omega$, *-o] ++(-3,0)
+                    node[left] {$v_{\mathrm{in}}$};
+      \draw (amp.+) -- ++(-0.5,0) -- ++(0,-0.6) node[ground] {};
+      \draw (amp.out) -- ++(1,0) coordinate (out)
+                      to[short, *-o] ++(1,0) node[right] {$v_{\mathrm{out}}$};
+      \draw (sum) -- (sum |- 0,2) coordinate (fbL)
+                  to[R, l=$47\,\mathrm{k}\Omega$, *-*] (out |- 0,2) coordinate (fbR)
+                  -- (out);
+      \draw (fbL) -- (sum |- 0,4)
+                  to[C, l=$10\,\mathrm{nF}$] (out |- 0,4) -- (fbR);
+    \end{circuitikz}
+  </pl-analog-circuit>
+</div>
+
+<div class="card my-2">
+  <div class="card-header">Half-wave rectifier with source resistance</div>
   <div class="card-body">
-    <pl-question-panel>
-      <p>
-        This example renders a circuit from inline CircuitikZ/TikZ source using
-        <code>format="circuitikz"</code>.
-      </p>
-    </pl-question-panel>
-    <pl-analog-circuit answers-name="tikz_circuit" format="circuitikz" scale="0.5">
-      \begin{tikzpicture}
-        \draw (0, 0) to[american voltage source, v^>={$12V$}] (0, 4);
-        \draw (0, 4) to[american resistor, R={$2k\Omega$}, -*] (3, 4);
-        \draw (3, 4) to[american resistor, R={$4k\Omega$}] (6, 4);
-        \draw (3, 4) to[american resistor, R={$3k\Omega$}] (3, 2);
-        \draw (3, 2) -- (6, 2);
-        \draw (6, 4) to[current source, l={$2mA$}] (6, 2);
-        \draw (6, 2) to[american resistor, R={$1k\Omega$}] (6, 0);
-        \draw (6, 0) -- (0, 0) node[ground] {};
-      \end{tikzpicture}
+    <p>The source swings from &minus;10 V to +10 V relative to ground. Model the diode
+      as a 0.7 V drop in forward conduction and an open circuit in reverse bias.
+      What is the peak voltage across the load?</p>
+    <pl-analog-circuit answers-name="half_wave_rectifier" format="circuitikz">
+      \begin{circuitikz}[american]
+        \draw (0,0) node[ground] {} to[sV, l=$v_s(t)$] (0,3)
+                    to[R, l=$100\,\Omega$] (3,3)
+                    to[D, l=$D_1$] (5,3)
+                    to[R, l=$R_L{=}900\,\Omega$] (5,0) -- (0,0);
+      \end{circuitikz}
     </pl-analog-circuit>
+    <pl-number-input answers-name="rectifier_peak_voltage" correct-answer="8.37"
+                     label="Peak load voltage" suffix="V"></pl-number-input>
   </div>
 </div>
 
 <div class="card my-2">
-  <div class="card-header">Part 3: Randomized generated circuit</div>
+  <div class="card-header">Zener regulator under load</div>
   <div class="card-body">
-    <pl-question-panel>
-      <p>
-        This parallel-branch circuit is generated with randomized source and
-        resistor values. Use the rendered circuit to compute the total source
-        current.
-      </p>
-    </pl-question-panel>
-    <pl-analog-circuit answers-name="random_circuit"></pl-analog-circuit>
-    <pl-number-input
-      answers-name="source_current"
-      label="$I_S =$"
-      suffix="$mA$"
-      rtol="0.01"
-    ></pl-number-input>
+    <p>A 12 V supply feeds the load through a series resistor. Model the Zener as
+      holding 5.1 V in reverse breakdown with zero leakage below breakdown.
+      With the 1 k&Omega; load shown, how much current flows through the Zener?</p>
+    <pl-analog-circuit answers-name="zener_regulator" format="circuitikz">
+      \begin{circuitikz}[american]
+        \draw (0,3) node[left] {$+12\,\mathrm{V}$}
+                    to[R, o-*, l=$300\,\Omega$] (3,3) -- (6,3)
+                    to[R, l=$R_L{=}1\,\mathrm{k}\Omega$] (6,0)
+                    -- (3,0) node[ground] {};
+        \draw (3,0) to[zD, l=$5.1\,\mathrm{V}$] (3,3);
+      \end{circuitikz}
+    </pl-analog-circuit>
+    <pl-number-input answers-name="zener_current" correct-answer="17.9"
+                     label="Zener current" suffix="mA"></pl-number-input>
+    <p>Now replace the load with a variable resistor. At what load resistance
+      does the Zener current just reach zero as the resistance decreases?</p>
+    <pl-number-input answers-name="zener_threshold_load" correct-answer="221.73913"
+                     label="Load resistance" suffix="&Omega;"></pl-number-input>
   </div>
+</div>
+
+<div class="card my-2">
+  <p>Example from circuit ikz</p>
+  <pl-analog-circuit answers-name="zener_regulator" format="circuitikz">
+      \begin{center}
+      \begin{circuitikz}[american voltages]
+      \draw
+        (0,0) to [short, *-] (6,0)
+        to [V, l_=$\mathrm{j}{\omega}_m \underline{\psi}^s_R$] (6,2) 
+        to [R, l_=$R_R$] (6,4) 
+        to [short, i_=$\underline{i}^s_R$] (5,4) 
+        (0,0) to [open, v^>=$\underline{u}^s_s$] (0,4) 
+        to [short, *- ,i=$\underline{i}^s_s$] (1,4) 
+        to [R, l=$R_s$] (3,4)
+        to [L, l=$L_{\sigma}$] (5,4) 
+        to [short, i_=$\underline{i}^s_M$] (5,3) 
+        to [L, l_=$L_M$] (5,0); 
+      \end{circuitikz}
+      \end{center}
+    </pl-analog-circuit>
+
 </div>
